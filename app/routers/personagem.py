@@ -27,7 +27,15 @@ def get_personagens():
 
 @router.post("/")
 def post_personagem(personagem: PersonagemSchema):
-    return criar_personagem(personagem)
+    personagem_criado = criar_personagem(personagem)
+
+    if personagem_criado is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Personagem já existe."
+        )
+
+    return personagem_criado
 
 @router.get("/status")
 def status_servidor():

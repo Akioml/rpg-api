@@ -2,6 +2,7 @@ import random
 
 
 from app.services.personagem_services import obter_personagem_por_id
+from app.services.personagem_services import atualizar_vida_personagem
 
 
 def atacar(id_atacante: int, id_alvo: int):
@@ -28,6 +29,11 @@ def atacar(id_atacante: int, id_alvo: int):
 
         
     alvo.receber_dano(dano_final)
+
+    atualizar_vida_personagem(
+        alvo.id,
+        alvo.vida
+    )
 
 
     if alvo.vida == 0:
@@ -77,6 +83,11 @@ def curar(id_personagem: int, quantidade: int):
       personagem.vida += cura
 
       personagem.curar(cura)
+
+      atualizar_vida_personagem(
+            personagem.id,
+            personagem.vida
+        )
 
       vida_restaurada = personagem.vida - vida_antes
             

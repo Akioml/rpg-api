@@ -1,60 +1,200 @@
-from app.database import fake_database
+from app.database.sqlite_database import conectar
 from app.models.personagem import Personagem
+
 from app.schemas.personagem_schema import PersonagemSchema
 
 def listar_personagens():
-    return fake_database.personagens
+     conexao = conectar()
+     cursor = conexao.cursor()
+
+     cursor.execute("SELECT * FROM personagens")
+
+     personagns = cursor.fetchall()
+
+     conexao.close()
+
+     return [dict(personagem) for personagem in personagns]
 
 def criar_personagem(personagem):
+    conexao = conectar()
+    cursor = conexao.cursor()
 
-    novo_personagem = Personagem(
-        id=fake_database.proximo_id,
-        nome=personagem.nome,
-        raca=personagem.raca,
-        classe=personagem.classe,
-        idade=personagem.idade,
-        dano=personagem.dano,
-        vida=personagem.vida,
-        vida_maxima=personagem.vida,
-        mana=personagem.mana,
-        chance_critico=personagem.chance_critico
+    # 1. Verifica se o personagem já existe
+    cursor.execute(
+        """
+        SELECT id FROM personagens
+        WHERE nome = ? AND raca = ? AND classe = ?
+        """,
+        (
+            personagem.nome,
+            personagem.raca,
+            personagem.classe
+        )
     )
 
-    fake_database.personagens.append(novo_personagem)
-    fake_database.proximo_id = fake_database.proximo_id + 1
-    
+    personagem_existente = cursor.fetchone()
 
-    return novo_personagem
+    # 2. Se encontrou, não cria novamente
+    if personagem_existente is not None:
+        conexao.close()
+        return None
+
+    # 3. Se não encontrou, cria normalmente
+    cursor.execute(
+        """
+                INSERT INTO personagens (
+                    nome,
+                    raca,
+                    classe,
+                    idade,
+                    dano,
+                    vida,
+                    vida_maxima,
+                    mana,
+                    chance_critico
+                
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+                (
+                    personagem.nome,
+                    personagem.raca,
+                    personagem.classe,
+                    personagem.idade,
+                    personagem.dano,
+                    personagem.vida,
+                    personagem.vida,
+                    personagem.mana,
+                    personagem.chance_critico
+                )
+    )
+
+    conexao.commit()
+    personagem_id = cursor.lastrowid
+
+    conexao.close()
+
+    return{
+        "id": personagem_id,
+        "nome": personagem.nome,
+        "raca": personagem.raca,
+        "classe": personagem.classe,
+        "idade": personagem.idade,
+        "dano": personagem.dano,
+        "vida": personagem.vida,
+        "vida_maxima": personagem.vida,
+        "mana": personagem.mana,
+        "chance_critico": personagem.chance_critico
+    }
+
+    
+        
 
 def obter_personagem_por_id(id: int):
-    for personagem in fake_database.personagens:
-        if personagem.id == id:
-            return personagem
+     conexao = conectar()
+     cursor = conexao.cursor()
+
+     cursor.execute(
+         
+         "SELECT * FROM personagens WHERE ID = ?",
+            (id,)
+    )
+
+     personagem = cursor.fetchone()
+
+     conexao.close()
+
+     if personagem is None:
+         return None
+
+     return Personagem(
+        id=personagem["id"],
+        nome=personagem["nome"],
+        raca=personagem["raca"],
+        classe=personagem["classe"],
+        idade=personagem["idade"],
+        dano=personagem["dano"],
+        vida=personagem["vida"],
+        vida_maxima=personagem["vida_maxima"],
+        mana=personagem["mana"],
+        chance_critico=personagem["chance_critico"]
+     )
         
-    return None
         
 def atualizar_personagem(id: int, dados:PersonagemSchema):
-    for personagem in fake_database.personagens:
-        if personagem.id == id:
-            personagem.nome = dados.nome
-            personagem.raca = dados.raca
-            personagem.classe = dados.classe
-            personagem.idade =  dados.idade
-            personagem.dano =   dados.dano
-            personagem.vida =   dados.vida
-            personagem.vida_maxima = dados.vida,
-            personagem.mana =   dados.mana
-            personagem.chance_critico = dados.chance_critico
+    conexao = conectar()
+    cursor = conexao.cursor()
 
-            return personagem
-        
-    return None 
+    cursor.execute(
+        """
+        UPDATE personagens
+            SET nome = ?,
+                raca = ?,
+                classe = ?,
+                idade = ?,
+                dano = ?,
+                vida = ?,
+                mana = ?,
+                chance_critico = ?
+        WHERE id = ?
+        """,
+        (
+          dados.nome,
+          dados.raca,
+          dados.classe,
+          dados.idade,
+          dados.dano,
+          dados.vida,
+          dados.mana,
+          dados.chance_critico,
+          id
+        )
+    )
+
+    conexao.commit()
+
+    if cursor.rowcount == 0:
+        conexao.close()
+        return None
+
+    conexao.close()
+
+    return obter_personagem_por_id(id)
+
+def atualizar_vida_personagem(id: int, nova_vida: int):
+    conexao = conectar()
+    cursor = conexao.cursor()
+
+    cursor.execute(
+        """
+        UPDATE personagens
+        SET vida = ?
+        WHERE id = ?
+        """,
+        (
+            nova_vida,
+            id
+        )
+    )
+
+    conexao.commit()
+    conexao.close()
 
 def deletar_personagem(id: int):
-    for personagem in fake_database.personagens:
-        if personagem.id == id:
-            fake_database.personagens.remove(personagem)
+    personagem = obter_personagem_por_id(id)
 
-            return personagem
-        
-    return None 
+    if personagem is None:
+        return None
+
+    conexao = conectar()
+    cursor = conexao.cursor()
+
+    cursor.execute(
+        "DELETE FROM personagens WHERE id = ?",
+            (id,)
+        )
+
+    conexao.commit()
+    conexao.close()
+
+    return personagem
